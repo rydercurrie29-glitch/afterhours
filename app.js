@@ -343,6 +343,47 @@ async function loadFriendData() {
   };
 }
 
+function appendMemberCard(profile, results, friendData) {
+  const card = makePersonCard(profile);
+  const relationship = friendData.requests.find((request) =>
+    (request.sender_id === currentUser.id && request.receiver_id === profile.id) ||
+    (request.sender_id === profile.id && request.receiver_id === currentUser.id)
+  );
+  const button = makeElement('button', 'small-action-button');
+  button.type = 'button';
+
+  if (relationship?.status === 'accepted') {
+    button.textContent = 'Friends ✓';
+    button.disabled = true;
+  } else if (relationship?.status === 'pending' && relationship.sender_id === currentUser.id) {
+    button.textContent = 'Request sent';
+    button.disabled = true;
+  } else if (relationship?.status === 'pending') {
+    button.textContent = 'Request received';
+    button.disabled = true;
+  } else {
+    button.textContent = 'Add friend';
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      button.textContent = 'Sending...';
+      const { error: sendError } = await supabaseClient.from('friend_requests').insert({
+        sender_id: currentUser.id,
+        receiver_id: profile.id
+      });
+      if (sendError) {
+        button.disabled = false;
+        button.textContent = 'Try again';
+        results.append(makeElement('p', 'error-text', sendError.message || 'Could not send request.'));
+        return;
+      }
+      button.textContent = 'Request sent';
+      button.disabled = true;
+    });
+  }
+  card.append(button);
+  results.append(card);
+}
+
 async function searchMembers(term, results, friendData) {
   results.replaceChildren();
   if (term.length < 3) {
@@ -353,6 +394,7 @@ async function searchMembers(term, results, friendData) {
   const { data, error } = await supabaseClient
     .from('profiles')
     .select('id, username, display_name')
+    .eq('discoverable', true)
     .ilike('username', term + '%')
     .neq('id', currentUser.id)
     .limit(15);
@@ -366,46 +408,7 @@ async function searchMembers(term, results, friendData) {
     return;
   }
 
-  data.forEach((profile) => {
-    const card = makePersonCard(profile);
-    const relationship = friendData.requests.find((request) =>
-      (request.sender_id === currentUser.id && request.receiver_id === profile.id) ||
-      (request.sender_id === profile.id && request.receiver_id === currentUser.id)
-    );
-    const button = makeElement('button', 'small-action-button');
-    button.type = 'button';
-
-    if (relationship?.status === 'accepted') {
-      button.textContent = 'Friends ✓';
-      button.disabled = true;
-    } else if (relationship?.status === 'pending' && relationship.sender_id === currentUser.id) {
-      button.textContent = 'Request sent';
-      button.disabled = true;
-    } else if (relationship?.status === 'pending') {
-      button.textContent = 'Request received';
-      button.disabled = true;
-    } else {
-      button.textContent = 'Add friend';
-      button.addEventListener('click', async () => {
-        button.disabled = true;
-        button.textContent = 'Sending...';
-        const { error: sendError } = await supabaseClient.from('friend_requests').insert({
-          sender_id: currentUser.id,
-          receiver_id: profile.id
-        });
-        if (sendError) {
-          button.disabled = false;
-          button.textContent = 'Try again';
-          results.append(makeElement('p', 'error-text', sendError.message || 'Could not send request.'));
-          return;
-        }
-        button.textContent = 'Request sent';
-        button.disabled = true;
-      });
-    }
-    card.append(button);
-    results.append(card);
-  });
+  data.forEach((profile) => appendMemberCard(profile, results, friendData));
 }
 
 async function respondToFriendRequest(requestId, status, button) {
@@ -497,6 +500,55 @@ async function loadFriendsPage() {
   secondaryView.append(incomingSection, outgoingSection, friendsSection);
 }
 
+async function loadExplorePage() {
+  secondaryView.replaceChildren(makeElement('p', 'view-note', 'Loading discoverable members...'));
+  const section = makeSection('Discover people');
+  const intro = makeElement('p', 'view-note', 'Meet members who chose to be found. Only display names and usernames appear here — posts stay private.');
+  const form = makeElement('form', 'member-search-form');
+  const searchInput = document.createElement('input');
+  searchInput.type = 'search';
+  searchInput.placeholder = 'Search username...';
+  searchInput.minLength = 3;
+  searchInput.maxLength = 24;
+  searchInput.autocomplete = 'off';
+  searchInput.setAttribute('aria-label', 'Search discoverable members');
+  const searchButton = makeElement('button', 'primary-button', 'Search');
+  searchButton.type = 'submit';
+  const results = makeElement('div', 'people-list');
+  form.append(searchInput, searchButton);
+  section.append(intro, form, results);
+  secondaryView.replaceChildren(section);
+
+  let friendData;
+  try {
+    friendData = await loadFriendData();
+  } catch (error) {
+    results.append(makeElement('p', 'error-text', 'Could not load your connections. Please refresh and try again.'));
+    return;
+  }
+
+  const { data, error } = await supabaseClient
+    .from('profiles')
+    .select('id, username, display_name')
+    .eq('discoverable', true)
+    .neq('id', currentUser.id)
+    .limit(12);
+
+  if (error) {
+    results.append(makeElement('p', 'error-text', 'Explore is unavailable right now. Please try again later.'));
+  } else if (!data?.length) {
+    results.append(makeElement('p', 'view-note', 'No one new to discover yet. Try again later!'));
+  } else {
+    data.forEach((profile) => appendMemberCard(profile, results, friendData));
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const term = searchInput.value.trim().replace(/^@/, '').toLowerCase();
+    await searchMembers(term, results, friendData);
+  });
+}
+
 function showPage(page) {
   navLinks.forEach((link) => {
     const active = link.getAttribute('href') === '#' + page;
@@ -519,13 +571,7 @@ function showPage(page) {
 
   if (page === 'profile') renderProfilePage();
   else if (page === 'friends') loadFriendsPage();
-  else {
-    secondaryView.replaceChildren(
-      makeElement('div', 'view-icon', '✦'),
-      makeElement('h2', '', 'Explore is on the way.'),
-      makeElement('p', '', 'We’re building safe discovery and a shared feed next. Nothing is public by default.')
-    );
-  }
+  else if (page === 'trending') loadExplorePage();
 }
 
 navLinks.forEach((link) => {
