@@ -68,3 +68,11 @@
 }
 
 .sidebar-empty-friends{font-size:11px;line-height:1.6;color:var(--muted);padding:8px 0;margin:0}
+
+
+/* Member profile interactions */
+.person-profile-link{border:0;background:transparent;padding:0;text-align:left;color:var(--ink);font:inherit;cursor:pointer}
+.person-profile-link:hover strong{color:var(--purple)}
+.profile-back-button{display:block;margin:0 0 20px}
+.profile-member-actions{display:flex;justify-content:center;margin:18px auto 8px}
+.profile-member-actions .primary-button{min-width:145px}
