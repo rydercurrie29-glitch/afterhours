@@ -66,3 +66,5 @@
   .person-card{padding:10px}
   .small-action-button{padding:9px 8px}
 }
+
+.sidebar-empty-friends{font-size:11px;line-height:1.6;color:var(--muted);padding:8px 0;margin:0}
