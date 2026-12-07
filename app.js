@@ -538,6 +538,10 @@ async function renderMemberProfile(profile) {
       button.textContent = 'Already friends ✓';
       button.disabled = true;
       status.textContent = 'You are connected on AFTERHOURS.';
+      const messageButton = makeElement('button', 'primary-button', 'Message');
+      messageButton.type = 'button';
+      messageButton.addEventListener('click', () => renderConversation(profile));
+      actions.append(messageButton);
     } else if (relationship?.status === 'pending' && relationship.sender_id === currentUser.id) {
       button.textContent = 'Request sent';
       button.disabled = true;
@@ -600,6 +604,108 @@ async function renderMemberProfile(profile) {
     status.textContent = 'Could not load connection status. Please try again.';
     status.classList.add('error-text');
   }
+}
+
+async function loadConversationMessages(profile, messageList, status) {
+  status.textContent = 'Loading messages...';
+  const pairFilter = `and(sender_id.eq.${currentUser.id},recipient_id.eq.${profile.id}),and(sender_id.eq.${profile.id},recipient_id.eq.${currentUser.id})`;
+  const { data, error } = await supabaseClient
+    .from('messages')
+    .select('id, sender_id, recipient_id, content, created_at, read_at')
+    .or(pairFilter)
+    .order('created_at', { ascending: true })
+    .limit(100);
+
+  if (error) {
+    status.textContent = 'Messages could not load. Make sure you are still friends, then try again.';
+    status.classList.add('error-text');
+    return;
+  }
+
+  const messages = data || [];
+  const unreadIds = messages
+    .filter((message) => message.recipient_id === currentUser.id && !message.read_at)
+    .map((message) => message.id);
+  if (unreadIds.length) {
+    const { error: readError } = await supabaseClient
+      .from('messages')
+      .update({ read_at: new Date().toISOString() })
+      .in('id', unreadIds)
+      .eq('recipient_id', currentUser.id);
+    if (readError) {
+      status.textContent = 'Messages loaded, but read status could not be updated.';
+    }
+  }
+
+  messageList.replaceChildren();
+  if (!messages.length) {
+    messageList.append(makeElement('p', 'message-empty', 'No messages yet. Say hello!'));
+  } else {
+    messages.forEach((message) => {
+      const own = message.sender_id === currentUser.id;
+      const bubble = makeElement('article', 'message-bubble' + (own ? ' own-message' : ''));
+      bubble.append(
+        makeElement('strong', 'message-sender', own ? 'You' : profile.display_name || 'Friend'),
+        makeElement('p', 'message-copy', message.content),
+        makeElement('small', 'message-time', formatTime(message.created_at))
+      );
+      messageList.append(bubble);
+    });
+  }
+  status.textContent = 'Only you and this friend can see this conversation.';
+  status.classList.remove('error-text');
+  messageList.scrollTop = messageList.scrollHeight;
+}
+
+function renderConversation(profile) {
+  secondaryView.replaceChildren();
+  const back = makeElement('button', 'secondary-button profile-back-button', '← Back to Friends');
+  back.type = 'button';
+  back.addEventListener('click', () => showPage('friends'));
+
+  const heading = makeElement('h2', '', 'Chat with ' + (profile.display_name || 'your friend'));
+  const privacy = makeElement('p', 'message-privacy', '🔒 Friend-only conversation');
+  const toolbar = makeElement('div', 'message-toolbar');
+  const status = makeElement('p', 'setting-status', 'Loading messages...');
+  const refresh = makeElement('button', 'secondary-button', 'Refresh');
+  refresh.type = 'button';
+  toolbar.append(status, refresh);
+  const messageList = makeElement('div', 'message-list');
+  const form = makeElement('form', 'message-form');
+  const input = document.createElement('textarea');
+  input.maxLength = 1000;
+  input.rows = 2;
+  input.required = true;
+  input.placeholder = 'Write a message...';
+  const send = makeElement('button', 'primary-button', 'Send');
+  send.type = 'submit';
+  form.append(input, send);
+  secondaryView.append(back, heading, privacy, toolbar, messageList, form);
+
+  refresh.addEventListener('click', () => loadConversationMessages(profile, messageList, status));
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const content = input.value.trim();
+    if (!content) return;
+    send.disabled = true;
+    send.textContent = 'Sending...';
+    const { error } = await supabaseClient.from('messages').insert({
+      sender_id: currentUser.id,
+      recipient_id: profile.id,
+      content
+    });
+    send.disabled = false;
+    send.textContent = 'Send';
+    if (error) {
+      status.textContent = 'Message could not be sent. You may no longer be connected.';
+      status.classList.add('error-text');
+      return;
+    }
+    input.value = '';
+    await loadConversationMessages(profile, messageList, status);
+  });
+
+  loadConversationMessages(profile, messageList, status);
 }
 
 async function updateDiscoverability(checked, status) {
@@ -877,7 +983,14 @@ async function loadFriendsPage() {
   accepted.forEach((request) => {
     const otherId = request.sender_id === currentUser.id ? request.receiver_id : request.sender_id;
     const profile = friendData.profiles.get(otherId);
-    if (profile) friendsSection.append(makePersonCard(profile, 'Connected on AFTERHOURS'));
+    if (profile) {
+      const card = makePersonCard(profile, 'Connected on AFTERHOURS');
+      const messageButton = makeElement('button', 'small-action-button', 'Message');
+      messageButton.type = 'button';
+      messageButton.addEventListener('click', () => renderConversation(profile));
+      card.append(messageButton);
+      friendsSection.append(card);
+    }
   });
 
   form.addEventListener('submit', async (event) => {
