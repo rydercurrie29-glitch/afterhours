@@ -86,3 +86,9 @@
 .profile-edit-form .primary-button{justify-self:start;margin-top:5px}
 .profile-edit-form .setting-status{margin:4px 0 0;text-align:left}
 .secondary-view .profile-bio-preview{max-width:440px;margin:9px auto 12px;color:#766e86;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+
+
+/* Post audience selector */
+.post-visibility{border:1px solid #e7e1f1;border-radius:10px;background:#fbfaff;color:#5e4b91;padding:9px 10px;font:inherit;font-size:12px;font-weight:700;max-width:145px}
+.post-visibility:focus{outline:2px solid #a78bfa;outline-offset:2px}
+@media(max-width:520px){.composer-bottom{gap:8px;flex-wrap:wrap}.post-visibility{max-width:125px}}
