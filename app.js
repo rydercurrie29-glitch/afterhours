@@ -90,7 +90,7 @@ function formatTime(value) {
   return date.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
-function createPost(post, authorProfile) {
+function createPost(post, authorProfile, interactions) {
   const article = document.createElement('article');
   article.className = 'post-card';
 
@@ -116,7 +116,84 @@ function createPost(post, authorProfile) {
   body.className = 'post-body';
   body.textContent = post.content;
 
-  article.append(header, body);
+  const actions = document.createElement('div');
+  actions.className = 'post-actions';
+  const postLikes = interactions.likes.filter((like) => like.post_id === post.id);
+  const myLike = postLikes.some((like) => like.user_id === currentUser.id);
+  const likeButton = makeElement('button', 'action-button' + (myLike ? ' liked' : ''), '♥ ' + postLikes.length + (myLike ? ' · Liked' : ' · Like'));
+  likeButton.type = 'button';
+  likeButton.setAttribute('aria-pressed', String(myLike));
+  likeButton.addEventListener('click', async () => {
+    likeButton.disabled = true;
+    const result = myLike
+      ? await supabaseClient.from('likes').delete().eq('post_id', post.id).eq('user_id', currentUser.id)
+      : await supabaseClient.from('likes').insert({ post_id: post.id, user_id: currentUser.id });
+    if (result.error) {
+      likeButton.disabled = false;
+      window.alert('Could not update your like. Please try again.');
+      return;
+    }
+    await loadPosts();
+  });
+
+  const postComments = interactions.comments.filter((comment) => comment.post_id === post.id);
+  const commentButton = makeElement('button', 'action-button', '💬 ' + postComments.length + ' · Comment');
+  commentButton.type = 'button';
+  actions.append(likeButton, commentButton);
+
+  const commentPanel = makeElement('div', 'comments-panel');
+  commentPanel.hidden = true;
+  const commentList = makeElement('div', 'comment-list');
+  if (!postComments.length) {
+    commentList.append(makeElement('p', 'comment-empty', 'No comments yet. Start the conversation!'));
+  } else {
+    postComments.forEach((comment) => {
+      const profile = interactions.profiles.get(comment.author_id);
+      const commentCard = makeElement('div', 'comment-item');
+      const commentAuthor = makeElement('strong', '', profile?.display_name || 'AFTERHOURS member');
+      const commentText = makeElement('p', '', comment.content);
+      const commentTime = makeElement('small', '', formatTime(comment.created_at));
+      commentCard.append(commentAuthor, commentText, commentTime);
+      commentList.append(commentCard);
+    });
+  }
+
+  const commentForm = makeElement('form', 'comment-form');
+  const commentInput = document.createElement('textarea');
+  commentInput.maxLength = 500;
+  commentInput.rows = 2;
+  commentInput.required = true;
+  commentInput.placeholder = 'Write a comment...';
+  const commentSubmit = makeElement('button', 'small-action-button', 'Send');
+  commentSubmit.type = 'submit';
+  commentForm.append(commentInput, commentSubmit);
+  commentForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const content = commentInput.value.trim();
+    if (!content) return;
+    commentSubmit.disabled = true;
+    commentSubmit.textContent = 'Sending...';
+    const { error } = await supabaseClient.from('comments').insert({
+      post_id: post.id,
+      author_id: currentUser.id,
+      content
+    });
+    if (error) {
+      commentSubmit.disabled = false;
+      commentSubmit.textContent = 'Send';
+      window.alert('Could not add your comment. Please try again.');
+      return;
+    }
+    await loadPosts();
+  });
+
+  commentPanel.append(commentList, commentForm);
+  commentButton.addEventListener('click', () => {
+    commentPanel.hidden = !commentPanel.hidden;
+    if (!commentPanel.hidden) commentInput.focus();
+  });
+
+  article.append(header, body, actions, commentPanel);
   feed.append(article);
 }
 
@@ -144,13 +221,34 @@ async function loadPosts() {
     return;
   }
 
-  const authorIds = [...new Set(data.map((post) => post.author_id))];
+  const postIds = data.map((post) => post.id);
+  const [likesResult, commentsResult] = await Promise.all([
+    supabaseClient.from('likes').select('post_id, user_id').in('post_id', postIds),
+    supabaseClient.from('comments').select('id, post_id, author_id, content, created_at').in('post_id', postIds).order('created_at', { ascending: true })
+  ]);
+  if (likesResult.error || commentsResult.error) {
+    const message = document.createElement('p');
+    message.className = 'empty-feed';
+    message.textContent = 'Posts loaded, but interactions could not be loaded. Please refresh.';
+    feed.append(message);
+    return;
+  }
+
+  const authorIds = [...new Set([
+    ...data.map((post) => post.author_id),
+    ...(commentsResult.data || []).map((comment) => comment.author_id)
+  ])];
   const { data: profiles, error: profileError } = await supabaseClient
     .from('profiles')
     .select('id, username, display_name')
     .in('id', authorIds);
-  const authorMap = new Map((profileError ? [] : profiles || []).map((profile) => [profile.id, profile]));
-  data.forEach((post) => createPost(post, authorMap.get(post.author_id)));
+  const profileMap = new Map((profileError ? [] : profiles || []).map((profile) => [profile.id, profile]));
+  const interactions = {
+    likes: likesResult.data || [],
+    comments: commentsResult.data || [],
+    profiles: profileMap
+  };
+  data.forEach((post) => createPost(post, profileMap.get(post.author_id), interactions));
 }
 
 async function loadApp(user) {
