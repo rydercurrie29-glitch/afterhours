@@ -66,6 +66,11 @@
           <textarea id="postText" maxlength="280" placeholder="What's happening? Share a thought..."></textarea>
         </div>
         <div class="composer-bottom">
+          <label class="sr-only" for="postVisibility">Who can see this post?</label>
+          <select id="postVisibility" class="post-visibility">
+            <option value="private">🔒 Only me</option>
+            <option value="friends">♧ Friends</option>
+          </select>
           <span id="charCount">280 characters left</span>
           <button id="publishPost" class="primary-button">Post it <span>↗</span></button>
         </div>
