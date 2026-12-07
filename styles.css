@@ -135,3 +135,10 @@
 @media(max-width:600px){.notifications-panel{right:-55px}.notifications-button{padding:9px 10px;font-size:11px}}
 
 .notification-count[hidden]{display:none}
+
+
+/* Safety controls */
+.profile-safety-actions{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:10px auto 18px}
+.safety-action{font-size:11px}
+.post-actions .safety-action{color:#a29bad}
+.post-actions .safety-action:hover{color:#b34f68}
