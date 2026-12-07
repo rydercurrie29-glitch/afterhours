@@ -148,7 +148,7 @@ async function loadApp(user) {
   currentUser = user;
   const { data: profile } = await supabaseClient
     .from('profiles')
-    .select('id, username, display_name, discoverable, is_private')
+    .select('id, username, display_name, bio, discoverable, is_private')
     .eq('id', user.id)
     .maybeSingle();
 
@@ -363,7 +363,68 @@ function renderProfilePage() {
   const avatar = makeElement('div', 'profile-large-avatar', name.charAt(0).toUpperCase());
   const heading = makeElement('h2', '', name);
   const handle = makeElement('p', 'profile-handle', '@' + username);
+  const bioText = makeElement('p', 'profile-bio-preview', currentProfile?.bio || 'No bio yet. Add a little about yourself!');
   const privacy = makeElement('p', 'profile-privacy', '🔒 Your posts are private by default');
+
+  const editSection = makeSection('Edit your profile');
+  const form = makeElement('form', 'profile-edit-form');
+  const nameLabel = makeElement('label', '', 'Display name');
+  nameLabel.htmlFor = 'profileDisplayName';
+  const nameInput = document.createElement('input');
+  nameInput.id = 'profileDisplayName';
+  nameInput.type = 'text';
+  nameInput.maxLength = 30;
+  nameInput.required = true;
+  nameInput.value = currentProfile?.display_name || '';
+  const bioLabel = makeElement('label', '', 'Bio');
+  bioLabel.htmlFor = 'profileBio';
+  const bioInput = document.createElement('textarea');
+  bioInput.id = 'profileBio';
+  bioInput.maxLength = 160;
+  bioInput.rows = 3;
+  bioInput.placeholder = 'A little about you...';
+  bioInput.value = currentProfile?.bio || '';
+  const saveButton = makeElement('button', 'primary-button', 'Save changes');
+  saveButton.type = 'submit';
+  const editStatus = makeElement('p', 'setting-status', 'Your display name and bio are visible on your profile.');
+  form.append(nameLabel, nameInput, bioLabel, bioInput, saveButton, editStatus);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const nextName = nameInput.value.trim();
+    const nextBio = bioInput.value.trim();
+    if (!nextName) {
+      editStatus.textContent = 'Display name cannot be empty.';
+      editStatus.classList.add('error-text');
+      return;
+    }
+    saveButton.disabled = true;
+    saveButton.textContent = 'Saving...';
+    const { error } = await supabaseClient
+      .from('profiles')
+      .update({ display_name: nextName, bio: nextBio || null })
+      .eq('id', currentUser.id);
+    saveButton.disabled = false;
+    saveButton.textContent = 'Save changes';
+    if (error) {
+      editStatus.textContent = 'Could not save your profile. Please try again.';
+      editStatus.classList.add('error-text');
+      return;
+    }
+    currentProfile.display_name = nextName;
+    currentProfile.bio = nextBio;
+    heading.textContent = nextName;
+    avatar.textContent = nextName.charAt(0).toUpperCase();
+    bioText.textContent = nextBio || 'No bio yet. Add a little about yourself!';
+    const sidebarName = document.querySelector('.sidebar-profile strong');
+    if (sidebarName) sidebarName.textContent = nextName;
+    document.querySelectorAll('.sidebar-profile .avatar, .mobile-profile').forEach((element) => {
+      element.textContent = nextName.charAt(0).toUpperCase();
+    });
+    editStatus.textContent = 'Profile updated! ✨';
+    editStatus.classList.remove('error-text');
+  });
+
+  const discoverSection = makeSection('Profile discovery');
   const note = makeElement('p', 'view-note', 'Choose whether other members can find your profile by username.');
   const setting = makeElement('label', 'discoverability-setting');
   const toggle = document.createElement('input');
@@ -379,7 +440,8 @@ function renderProfilePage() {
     await updateDiscoverability(toggle.checked, status);
     toggle.disabled = false;
   });
-  secondaryView.append(avatar, heading, handle, privacy, note, setting, status);
+  discoverSection.append(note, setting, status);
+  secondaryView.append(avatar, heading, handle, bioText, privacy, editSection, form, discoverSection);
 }
 
 async function loadFriendData() {
