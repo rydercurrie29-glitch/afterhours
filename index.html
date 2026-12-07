@@ -11,7 +11,28 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="app-shell">
+  <section id="authScreen" class="auth-screen">
+    <div class="auth-brand">after<span>hours</span><i>✳</i></div>
+    <div class="auth-card">
+      <span class="eyebrow">YOUR CORNER OF THE INTERNET</span>
+      <h1 id="authTitle">Welcome back.</h1>
+      <p id="authSubtitle">Sign in to catch up with your people.</p>
+      <form id="authForm">
+        <label for="displayName" id="displayNameLabel" hidden>Display name</label>
+        <input id="displayName" type="text" maxlength="30" placeholder="Display name" autocomplete="nickname" hidden>
+        <label for="authEmail">Email</label>
+        <input id="authEmail" type="email" placeholder="you@example.com" autocomplete="email" required>
+        <label for="authPassword">Password</label>
+        <input id="authPassword" type="password" placeholder="At least 8 characters" minlength="8" autocomplete="current-password" required>
+        <button id="authSubmit" class="primary-button auth-submit" type="submit">Sign in</button>
+      </form>
+      <p id="authMessage" class="auth-message" role="status" aria-live="polite"></p>
+      <button id="authToggle" class="auth-toggle" type="button">New here? Create an account</button>
+      <p class="auth-privacy">Your profile starts private. You can change your settings later.</p>
+    </div>
+  </section>
+
+  <div class="app-shell" id="appShell" hidden>
     <aside class="sidebar">
       <a class="wordmark" href="#" aria-label="AFTERHOURS home">after<span>hours</span><i>✳</i></a>
       <nav class="main-nav" aria-label="Main navigation">
@@ -35,7 +56,7 @@
     <main class="main-content" id="home">
       <header class="topbar">
         <div><span class="eyebrow">YOUR DAILY DOSE</span><h1>Your feed</h1></div>
-        <button class="icon-button mobile-profile" aria-label="Profile">Y</button>
+        <button id="signOutButton" class="secondary-button" type="button">Sign out</button>
       </header>
 
       <section class="composer panel" aria-label="Create a post">
@@ -78,6 +99,6 @@
       <footer class="footer-links">A little corner of the internet. <span>♡</span></footer>
     </aside>
   </div>
-  <script src="app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>\n  <script src="app.js"></script>
 </body>
 </html>
