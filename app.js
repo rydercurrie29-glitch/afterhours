@@ -265,14 +265,77 @@ function makeSection(title) {
 function makePersonCard(profile, subtitle) {
   const card = makeElement('div', 'person-card');
   const avatar = makeElement('div', 'avatar avatar-purple', (profile.display_name || '?').charAt(0).toUpperCase());
-  const details = makeElement('div', 'person-details');
+  const details = makeElement('button', 'person-details person-profile-link');
+  details.type = 'button';
   details.append(
     makeElement('strong', '', profile.display_name || 'AFTERHOURS member'),
     makeElement('small', '', '@' + profile.username)
   );
   if (subtitle) details.append(makeElement('small', 'person-subtitle', subtitle));
+  details.addEventListener('click', () => renderMemberProfile(profile));
   card.append(avatar, details);
   return card;
+}
+
+async function renderMemberProfile(profile) {
+  secondaryView.replaceChildren();
+  const back = makeElement('button', 'secondary-button profile-back-button', '← Back');
+  back.type = 'button';
+  back.addEventListener('click', () => showPage('trending'));
+  const avatar = makeElement('div', 'profile-large-avatar', (profile.display_name || '?').charAt(0).toUpperCase());
+  const heading = makeElement('h2', '', profile.display_name || 'AFTERHOURS member');
+  const handle = makeElement('p', 'profile-handle', '@' + profile.username);
+  const privacy = makeElement('p', 'profile-privacy', '🔒 Posts are private unless shared with friends');
+  const note = makeElement('p', 'view-note', 'This member chose to make their profile discoverable. You can send a friend request to connect.');
+  const actions = makeElement('div', 'profile-member-actions');
+  const status = makeElement('p', 'setting-status', 'Loading connection status...');
+  secondaryView.append(back, avatar, heading, handle, privacy, note, actions, status);
+
+  try {
+    const friendData = await loadFriendData();
+    const relationship = friendData.requests.find((request) =>
+      (request.sender_id === currentUser.id && request.receiver_id === profile.id) ||
+      (request.sender_id === profile.id && request.receiver_id === currentUser.id)
+    );
+    const button = makeElement('button', 'primary-button', 'Add friend');
+    button.type = 'button';
+    if (relationship?.status === 'accepted') {
+      button.textContent = 'Already friends ✓';
+      button.disabled = true;
+      status.textContent = 'You are connected on AFTERHOURS.';
+    } else if (relationship?.status === 'pending' && relationship.sender_id === currentUser.id) {
+      button.textContent = 'Request sent';
+      button.disabled = true;
+      status.textContent = 'Your friend request is waiting for a response.';
+    } else if (relationship?.status === 'pending') {
+      button.textContent = 'Request received';
+      button.disabled = true;
+      status.textContent = 'This member has already sent you a request. Check Friends to respond.';
+    } else {
+      status.textContent = 'You are not connected yet.';
+      button.addEventListener('click', async () => {
+        button.disabled = true;
+        button.textContent = 'Sending...';
+        const { error } = await supabaseClient.from('friend_requests').insert({
+          sender_id: currentUser.id,
+          receiver_id: profile.id
+        });
+        if (error) {
+          button.disabled = false;
+          button.textContent = 'Try again';
+          status.textContent = 'Could not send the request. Please try again.';
+          status.classList.add('error-text');
+          return;
+        }
+        button.textContent = 'Request sent';
+        status.textContent = 'Friend request sent!';
+      });
+    }
+    actions.append(button);
+  } catch (error) {
+    status.textContent = 'Could not load connection status. Please try again.';
+    status.classList.add('error-text');
+  }
 }
 
 async function updateDiscoverability(checked, status) {
