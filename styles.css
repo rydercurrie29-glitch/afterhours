@@ -133,3 +133,5 @@
 .notification-time{font-size:10px;color:#9992a8}
 .notification-empty{padding:15px 8px;text-align:center;color:#9992a8;font-size:12px;line-height:1.5}
 @media(max-width:600px){.notifications-panel{right:-55px}.notifications-button{padding:9px 10px;font-size:11px}}
+
+.notification-count[hidden]{display:none}
