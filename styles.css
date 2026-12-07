@@ -76,3 +76,13 @@
 .profile-back-button{display:block;margin:0 0 20px}
 .profile-member-actions{display:flex;justify-content:center;margin:18px auto 8px}
 .profile-member-actions .primary-button{min-width:145px}
+
+
+/* Profile editor */
+.profile-edit-form{display:grid;gap:9px;text-align:left;max-width:440px;margin:0 auto}
+.profile-edit-form label{font-size:12px;font-weight:700;color:#625b72;margin-top:5px}
+.profile-edit-form input,.profile-edit-form textarea{width:100%;border:1px solid var(--line);border-radius:11px;padding:12px 13px;background:#fdfcff;color:var(--ink);font:inherit;font-size:13px;outline:0;resize:vertical}
+.profile-edit-form input:focus,.profile-edit-form textarea:focus{border-color:var(--purple);box-shadow:0 0 0 3px #7657e81a}
+.profile-edit-form .primary-button{justify-self:start;margin-top:5px}
+.profile-edit-form .setting-status{margin:4px 0 0;text-align:left}
+.secondary-view .profile-bio-preview{max-width:440px;margin:9px auto 12px;color:#766e86;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
