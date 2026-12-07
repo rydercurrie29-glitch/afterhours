@@ -90,6 +90,25 @@ function formatTime(value) {
   return date.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
+
+async function submitSafetyReport({ reportedUserId = null, postId = null, subject = 'this content' }) {
+  const reason = window.prompt('Why are you reporting ' + subject + '? Choose a reason: bullying, inappropriate content, spam, impersonation, or other.');
+  if (!reason || !reason.trim()) return;
+  const details = window.prompt('Add any details (optional). Keep it brief.') || '';
+  const { error } = await supabaseClient.from('reports').insert({
+    reporter_id: currentUser.id,
+    reported_user_id: reportedUserId,
+    post_id: postId,
+    reason: reason.trim().slice(0, 80),
+    details: details.trim().slice(0, 1000)
+  });
+  if (error) {
+    window.alert('Your report could not be submitted. Please try again.');
+    return;
+  }
+  window.alert('Report submitted. Thanks for helping keep AFTERHOURS safer.');
+}
+
 function createPost(post, authorProfile, interactions) {
   const article = document.createElement('article');
   article.className = 'post-card';
@@ -139,7 +158,18 @@ function createPost(post, authorProfile, interactions) {
   const postComments = interactions.comments.filter((comment) => comment.post_id === post.id);
   const commentButton = makeElement('button', 'action-button', '💬 ' + postComments.length + ' · Comment');
   commentButton.type = 'button';
-  actions.append(likeButton, commentButton);
+  if (post.author_id !== currentUser.id) {
+    const reportPostButton = makeElement('button', 'action-button safety-action', '⚑ Report');
+    reportPostButton.type = 'button';
+    reportPostButton.addEventListener('click', () => submitSafetyReport({
+      reportedUserId: post.author_id,
+      postId: post.id,
+      subject: 'this post'
+    }));
+    actions.append(likeButton, commentButton, reportPostButton);
+  } else {
+    actions.append(likeButton, commentButton);
+  }
 
   const commentPanel = makeElement('div', 'comments-panel');
   commentPanel.hidden = true;
@@ -537,6 +567,35 @@ async function renderMemberProfile(profile) {
       });
     }
     actions.append(button);
+    const safetyActions = makeElement('div', 'profile-safety-actions');
+    const blockButton = makeElement('button', 'secondary-button safety-action', 'Block member');
+    blockButton.type = 'button';
+    blockButton.addEventListener('click', async () => {
+      const confirmed = window.confirm('Block @' + profile.username + '? They will no longer be able to interact with you or see your friends-only posts.');
+      if (!confirmed) return;
+      blockButton.disabled = true;
+      blockButton.textContent = 'Blocking...';
+      const { error } = await supabaseClient.from('blocks').insert({
+        blocker_id: currentUser.id,
+        blocked_id: profile.id
+      });
+      if (error) {
+        blockButton.disabled = false;
+        blockButton.textContent = 'Block member';
+        window.alert('Could not block this member. They may already be blocked.');
+        return;
+      }
+      window.alert('Member blocked.');
+      showPage('trending');
+    });
+    const reportMemberButton = makeElement('button', 'secondary-button safety-action', 'Report member');
+    reportMemberButton.type = 'button';
+    reportMemberButton.addEventListener('click', () => submitSafetyReport({
+      reportedUserId: profile.id,
+      subject: 'this member'
+    }));
+    safetyActions.append(blockButton, reportMemberButton);
+    secondaryView.append(safetyActions);
   } catch (error) {
     status.textContent = 'Could not load connection status. Please try again.';
     status.classList.add('error-text');
