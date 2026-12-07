@@ -148,7 +148,7 @@ async function loadApp(user) {
   currentUser = user;
   const { data: profile } = await supabaseClient
     .from('profiles')
-    .select('id, username, display_name')
+    .select('id, username, display_name, discoverable, is_private')
     .eq('id', user.id)
     .maybeSingle();
 
@@ -238,7 +238,7 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
 });
 
 
-// AFTERHOURS page navigation
+// AFTERHOURS page navigation and social features
 const mainContent = document.querySelector('.main-content');
 const navLinks = document.querySelectorAll('.main-nav .nav-link');
 const topbar = document.querySelector('.topbar');
@@ -248,6 +248,254 @@ secondaryView.id = 'secondaryView';
 secondaryView.className = 'panel secondary-view';
 secondaryView.hidden = true;
 mainContent.append(secondaryView);
+
+function makeElement(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function makeSection(title) {
+  const section = makeElement('section', 'social-section');
+  section.append(makeElement('h3', 'social-section-title', title));
+  return section;
+}
+
+function makePersonCard(profile, subtitle) {
+  const card = makeElement('div', 'person-card');
+  const avatar = makeElement('div', 'avatar avatar-purple', (profile.display_name || '?').charAt(0).toUpperCase());
+  const details = makeElement('div', 'person-details');
+  details.append(
+    makeElement('strong', '', profile.display_name || 'AFTERHOURS member'),
+    makeElement('small', '', '@' + profile.username)
+  );
+  if (subtitle) details.append(makeElement('small', 'person-subtitle', subtitle));
+  card.append(avatar, details);
+  return card;
+}
+
+async function updateDiscoverability(checked, status) {
+  status.textContent = 'Saving...';
+  const { error } = await supabaseClient
+    .from('profiles')
+    .update({ discoverable: checked })
+    .eq('id', currentUser.id);
+  if (error) {
+    status.textContent = 'Could not save that setting. Please try again.';
+    status.classList.add('error-text');
+    return;
+  }
+  currentProfile.discoverable = checked;
+  status.textContent = checked
+    ? 'Your username can now appear in member search. Your posts remain private.'
+    : 'Your profile is hidden from member search.';
+  status.classList.remove('error-text');
+}
+
+function renderProfilePage() {
+  secondaryView.replaceChildren();
+  const name = currentProfile?.display_name || 'Your profile';
+  const username = currentProfile?.username || 'username';
+  const avatar = makeElement('div', 'profile-large-avatar', name.charAt(0).toUpperCase());
+  const heading = makeElement('h2', '', name);
+  const handle = makeElement('p', 'profile-handle', '@' + username);
+  const privacy = makeElement('p', 'profile-privacy', '🔒 Your posts are private by default');
+  const note = makeElement('p', 'view-note', 'Choose whether other members can find your profile by username.');
+  const setting = makeElement('label', 'discoverability-setting');
+  const toggle = document.createElement('input');
+  toggle.type = 'checkbox';
+  toggle.checked = Boolean(currentProfile?.discoverable);
+  const settingText = makeElement('span', '', 'Let people find me by username');
+  setting.append(toggle, settingText);
+  const status = makeElement('p', 'setting-status', toggle.checked
+    ? 'Your username can appear in member search. Your posts remain private.'
+    : 'Your profile is hidden from member search.');
+  toggle.addEventListener('change', async () => {
+    toggle.disabled = true;
+    await updateDiscoverability(toggle.checked, status);
+    toggle.disabled = false;
+  });
+  secondaryView.append(avatar, heading, handle, privacy, note, setting, status);
+}
+
+async function loadFriendData() {
+  const { data: requests, error } = await supabaseClient
+    .from('friend_requests')
+    .select('id, sender_id, receiver_id, status, created_at')
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+
+  const ids = [...new Set((requests || []).flatMap((request) => [request.sender_id, request.receiver_id]))]
+    .filter((id) => id !== currentUser.id);
+  let profiles = [];
+  if (ids.length) {
+    const result = await supabaseClient
+      .from('profiles')
+      .select('id, username, display_name')
+      .in('id', ids);
+    if (result.error) throw result.error;
+    profiles = result.data || [];
+  }
+  return {
+    requests: requests || [],
+    profiles: new Map(profiles.map((profile) => [profile.id, profile]))
+  };
+}
+
+async function searchMembers(term, results, friendData) {
+  results.replaceChildren();
+  if (term.length < 3) {
+    results.append(makeElement('p', 'view-note', 'Enter at least 3 characters of a username.'));
+    return;
+  }
+
+  const { data, error } = await supabaseClient
+    .from('profiles')
+    .select('id, username, display_name')
+    .ilike('username', term + '%')
+    .neq('id', currentUser.id)
+    .limit(15);
+
+  if (error) {
+    results.append(makeElement('p', 'error-text', 'Search is unavailable right now. Please try again.'));
+    return;
+  }
+  if (!data?.length) {
+    results.append(makeElement('p', 'view-note', 'No discoverable profiles found. Check the username or try again later.'));
+    return;
+  }
+
+  data.forEach((profile) => {
+    const card = makePersonCard(profile);
+    const relationship = friendData.requests.find((request) =>
+      (request.sender_id === currentUser.id && request.receiver_id === profile.id) ||
+      (request.sender_id === profile.id && request.receiver_id === currentUser.id)
+    );
+    const button = makeElement('button', 'small-action-button');
+    button.type = 'button';
+
+    if (relationship?.status === 'accepted') {
+      button.textContent = 'Friends ✓';
+      button.disabled = true;
+    } else if (relationship?.status === 'pending' && relationship.sender_id === currentUser.id) {
+      button.textContent = 'Request sent';
+      button.disabled = true;
+    } else if (relationship?.status === 'pending') {
+      button.textContent = 'Request received';
+      button.disabled = true;
+    } else {
+      button.textContent = 'Add friend';
+      button.addEventListener('click', async () => {
+        button.disabled = true;
+        button.textContent = 'Sending...';
+        const { error: sendError } = await supabaseClient.from('friend_requests').insert({
+          sender_id: currentUser.id,
+          receiver_id: profile.id
+        });
+        if (sendError) {
+          button.disabled = false;
+          button.textContent = 'Try again';
+          results.append(makeElement('p', 'error-text', sendError.message || 'Could not send request.'));
+          return;
+        }
+        button.textContent = 'Request sent';
+        button.disabled = true;
+      });
+    }
+    card.append(button);
+    results.append(card);
+  });
+}
+
+async function respondToFriendRequest(requestId, status, button) {
+  button.disabled = true;
+  button.textContent = status === 'accepted' ? 'Accepting...' : 'Declining...';
+  const { error } = await supabaseClient
+    .from('friend_requests')
+    .update({ status })
+    .eq('id', requestId)
+    .eq('status', 'pending');
+  if (error) {
+    button.disabled = false;
+    button.textContent = status === 'accepted' ? 'Accept' : 'Decline';
+    window.alert(error.message || 'Could not update this request.');
+    return;
+  }
+  await loadFriendsPage();
+}
+
+async function loadFriendsPage() {
+  secondaryView.replaceChildren(makeElement('p', 'view-note', 'Loading your people...'));
+  const searchSection = makeSection('Find people');
+  const intro = makeElement('p', 'view-note', 'Search by username. Only members who choose to be discoverable appear here.');
+  const form = makeElement('form', 'member-search-form');
+  const searchInput = document.createElement('input');
+  searchInput.type = 'search';
+  searchInput.placeholder = 'Search username...';
+  searchInput.minLength = 3;
+  searchInput.maxLength = 24;
+  searchInput.autocomplete = 'off';
+  searchInput.setAttribute('aria-label', 'Search members by username');
+  const searchButton = makeElement('button', 'primary-button', 'Search');
+  searchButton.type = 'submit';
+  const results = makeElement('div', 'people-list');
+  form.append(searchInput, searchButton);
+  searchSection.append(intro, form, results);
+
+  secondaryView.replaceChildren(searchSection);
+  let friendData;
+  try {
+    friendData = await loadFriendData();
+  } catch (error) {
+    secondaryView.append(makeElement('p', 'error-text', 'Could not load friend requests. Please refresh and try again.'));
+    return;
+  }
+
+  const incoming = friendData.requests.filter((request) => request.receiver_id === currentUser.id && request.status === 'pending');
+  const outgoing = friendData.requests.filter((request) => request.sender_id === currentUser.id && request.status === 'pending');
+  const accepted = friendData.requests.filter((request) => request.status === 'accepted');
+
+  const incomingSection = makeSection('Friend requests');
+  if (!incoming.length) incomingSection.append(makeElement('p', 'view-note', 'No new friend requests.'));
+  incoming.forEach((request) => {
+    const profile = friendData.profiles.get(request.sender_id);
+    if (!profile) return;
+    const card = makePersonCard(profile, 'Wants to connect with you');
+    const actions = makeElement('div', 'person-actions');
+    const accept = makeElement('button', 'small-action-button', 'Accept');
+    const decline = makeElement('button', 'small-action-button secondary-action', 'Decline');
+    accept.type = decline.type = 'button';
+    accept.addEventListener('click', () => respondToFriendRequest(request.id, 'accepted', accept));
+    decline.addEventListener('click', () => respondToFriendRequest(request.id, 'declined', decline));
+    actions.append(accept, decline);
+    card.append(actions);
+    incomingSection.append(card);
+  });
+
+  const outgoingSection = makeSection('Requests sent');
+  if (!outgoing.length) outgoingSection.append(makeElement('p', 'view-note', 'You have no pending sent requests.'));
+  outgoing.forEach((request) => {
+    const profile = friendData.profiles.get(request.receiver_id);
+    if (profile) outgoingSection.append(makePersonCard(profile, 'Request pending'));
+  });
+
+  const friendsSection = makeSection('Your friends');
+  if (!accepted.length) friendsSection.append(makeElement('p', 'view-note', 'Your friends list will show up here when requests are accepted.'));
+  accepted.forEach((request) => {
+    const otherId = request.sender_id === currentUser.id ? request.receiver_id : request.sender_id;
+    const profile = friendData.profiles.get(otherId);
+    if (profile) friendsSection.append(makePersonCard(profile, 'Connected on AFTERHOURS'));
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const term = searchInput.value.trim().replace(/^@/, '').toLowerCase();
+    await searchMembers(term, results, friendData);
+  });
+
+  secondaryView.append(incomingSection, outgoingSection, friendsSection);
+}
 
 function showPage(page) {
   navLinks.forEach((link) => {
@@ -266,39 +514,23 @@ function showPage(page) {
     return;
   }
 
-  const title = page === 'profile' ? 'Your profile' : page === 'friends' ? 'Friends' : 'Explore';
-  topbar.querySelector('h1').textContent = title;
+  topbar.querySelector('h1').textContent =
+    page === 'profile' ? 'Your profile' : page === 'friends' ? 'Friends' : 'Explore';
 
-  if (page === 'profile') {
-    const name = currentProfile?.display_name || 'Your profile';
-    const username = currentProfile?.username || 'username';
-    secondaryView.innerHTML = '';
-    const avatar = document.createElement('div');
-    avatar.className = 'profile-large-avatar';
-    avatar.textContent = name.charAt(0).toUpperCase();
-    const heading = document.createElement('h2');
-    heading.textContent = name;
-    const handle = document.createElement('p');
-    handle.className = 'profile-handle';
-    handle.textContent = '@' + username;
-    const privacy = document.createElement('p');
-    privacy.className = 'profile-privacy';
-    privacy.textContent = '🔒 Private account · Only you can currently see your posts';
-    const note = document.createElement('p');
-    note.className = 'view-note';
-    note.textContent = 'Your profile is connected. Profile editing and profile photos are coming next.';
-    secondaryView.append(avatar, heading, handle, privacy, note);
-  } else if (page === 'friends') {
-    secondaryView.innerHTML = '<div class="view-icon">♧</div><h2>Your people, coming soon.</h2><p>Friend requests and your friends list are the next features we’re building. Your account stays private in the meantime.</p>';
-  } else {
-    secondaryView.innerHTML = '<div class="view-icon">✦</div><h2>Explore is on the way.</h2><p>We’re building safe profile discovery and a shared feed next. Nothing is public by default.</p>';
+  if (page === 'profile') renderProfilePage();
+  else if (page === 'friends') loadFriendsPage();
+  else {
+    secondaryView.replaceChildren(
+      makeElement('div', 'view-icon', '✦'),
+      makeElement('h2', '', 'Explore is on the way.'),
+      makeElement('p', '', 'We’re building safe discovery and a shared feed next. Nothing is public by default.')
+    );
   }
 }
 
 navLinks.forEach((link) => {
   link.addEventListener('click', (event) => {
     event.preventDefault();
-    const page = link.getAttribute('href').slice(1);
-    showPage(page);
+    showPage(link.getAttribute('href').slice(1));
   });
 });
