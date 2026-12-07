@@ -1,2 +1,83 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AFTERHOURS</title><link rel="stylesheet" href="styles.css"></head><body><main><h1>AFTERHOURS</h1><p>Your people. Your afterhours.</p><textarea id="postText" maxlength="280" placeholder="What's on your mind?"></textarea><button id="publishPost">Post it</button><section id="feed"></section></main><script src="app.js"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#7657e8">
+  <title>AFTERHOURS — Your people. Your afterhours.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="wordmark" href="#" aria-label="AFTERHOURS home">after<span>hours</span><i>✳</i></a>
+      <nav class="main-nav" aria-label="Main navigation">
+        <a class="nav-link active" href="#home"><span>⌂</span> Home</a>
+        <a class="nav-link" href="#trending"><span>↗</span> Explore</a>
+        <a class="nav-link" href="#friends"><span>♧</span> Friends</a>
+        <a class="nav-link" href="#profile"><span>◉</span> Profile</a>
+      </nav>
+      <div class="sidebar-note">
+        <div class="note-spark">✦</div>
+        <strong>Your corner of the internet.</strong>
+        <p>Good people. Good energy. No pressure.</p>
+      </div>
+      <div class="sidebar-profile" id="profile">
+        <div class="avatar avatar-purple">Y</div>
+        <div><strong>Your profile</strong><small>@you</small></div>
+        <span class="more">•••</span>
+      </div>
+    </aside>
+
+    <main class="main-content" id="home">
+      <header class="topbar">
+        <div><span class="eyebrow">YOUR DAILY DOSE</span><h1>Your feed</h1></div>
+        <button class="icon-button mobile-profile" aria-label="Profile">Y</button>
+      </header>
+
+      <section class="composer panel" aria-label="Create a post">
+        <div class="composer-top">
+          <div class="avatar avatar-purple">Y</div>
+          <label class="sr-only" for="postText">What's happening?</label>
+          <textarea id="postText" maxlength="280" placeholder="What's happening? Share a thought..."></textarea>
+        </div>
+        <div class="composer-bottom">
+          <span id="charCount">280 characters left</span>
+          <button id="publishPost" class="primary-button">Post it <span>↗</span></button>
+        </div>
+      </section>
+
+      <div class="feed-heading"><h2>Happening now</h2><span class="live-dot">Fresh conversations</span></div>
+      <section id="feed" class="feed-list" aria-live="polite"></section>
+    </main>
+
+    <aside class="rightbar">
+      <section class="daily-card">
+        <div class="card-kicker"><span>✦</span> THE DAILY CHECK-IN</div>
+        <h2>A little question<br>for your day.</h2>
+        <p>What's one tiny thing that made you smile recently?</p>
+        <span class="question-tag">TODAY'S QUESTION</span>
+      </section>
+
+      <section class="side-section" id="trending">
+        <div class="side-heading"><h2>Trending topics</h2><span>↗</span></div>
+        <a class="trend" href="#feed"><span class="trend-icon lilac">♫</span><span><strong>#NowPlaying</strong><small>Music · 2.4k posts</small></span></a>
+        <a class="trend" href="#feed"><span class="trend-icon peach">☀</span><span><strong>#LittleWins</strong><small>Life · 1.8k posts</small></span></a>
+        <a class="trend" href="#feed"><span class="trend-icon mint">✿</span><span><strong>#WeekendPlans</strong><small>Community · 986 posts</small></span></a>
+      </section>
+
+      <section class="side-section" id="friends">
+        <div class="side-heading"><h2>Your people</h2><a href="#friends">See all</a></div>
+        <div class="friend-row"><div class="avatar avatar-pink">M</div><span><strong>Maya R.</strong><small>Here for the vibes</small></span><span class="online-dot"></span></div>
+        <div class="friend-row"><div class="avatar avatar-blue">J</div><span><strong>Jordan Lee</strong><small>Listening to music</small></span><span class="online-dot"></span></div>
+        <div class="friend-row"><div class="avatar avatar-orange">A</div><span><strong>Alex Morgan</strong><small>Probably gaming</small></span><span class="online-dot"></span></div>
+      </section>
+      <footer class="footer-links">A little corner of the internet. <span>♡</span></footer>
+    </aside>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
