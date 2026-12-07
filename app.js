@@ -17,6 +17,7 @@ const authMessage = document.getElementById('authMessage');
 const feed = document.getElementById('feed');
 const input = document.getElementById('postText');
 const publishButton = document.getElementById('publishPost');
+const postVisibility = document.getElementById('postVisibility');
 const charCount = document.getElementById('charCount');
 const signOutButton = document.getElementById('signOutButton');
 const maxLength = 280;
@@ -89,23 +90,25 @@ function formatTime(value) {
   return date.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
-function createPost(post) {
+function createPost(post, authorProfile) {
   const article = document.createElement('article');
   article.className = 'post-card';
 
   const header = document.createElement('div');
   header.className = 'post-header';
 
+  const authorName = authorProfile?.display_name || (post.author_id === currentUser.id ? currentProfile?.display_name : 'AFTERHOURS member') || 'Member';
   const avatar = document.createElement('div');
   avatar.className = 'avatar avatar-purple';
-  avatar.textContent = (currentProfile?.display_name || 'Y').charAt(0).toUpperCase();
+  avatar.textContent = authorName.charAt(0).toUpperCase();
 
   const author = document.createElement('div');
   author.className = 'post-author';
   const name = document.createElement('strong');
-  name.textContent = currentProfile?.display_name || 'You';
+  name.textContent = authorName;
   const time = document.createElement('small');
-  time.textContent = formatTime(post.created_at);
+  const handle = authorProfile?.username ? ' · @' + authorProfile.username : '';
+  time.textContent = formatTime(post.created_at) + handle;
   author.append(name, time);
   header.append(avatar, author);
 
@@ -121,7 +124,7 @@ async function loadPosts() {
   feed.replaceChildren();
   const { data, error } = await supabaseClient
     .from('posts')
-    .select('id, author_id, content, created_at')
+    .select('id, author_id, content, visibility, created_at')
     .order('created_at', { ascending: false })
     .limit(50);
 
@@ -141,7 +144,13 @@ async function loadPosts() {
     return;
   }
 
-  data.forEach(createPost);
+  const authorIds = [...new Set(data.map((post) => post.author_id))];
+  const { data: profiles, error: profileError } = await supabaseClient
+    .from('profiles')
+    .select('id, username, display_name')
+    .in('id', authorIds);
+  const authorMap = new Map((profileError ? [] : profiles || []).map((profile) => [profile.id, profile]));
+  data.forEach((post) => createPost(post, authorMap.get(post.author_id)));
 }
 
 async function loadApp(user) {
@@ -196,7 +205,7 @@ async function publishPost() {
   const { error } = await supabaseClient.from('posts').insert({
     author_id: currentUser.id,
     content: text,
-    visibility: 'private'
+    visibility: postVisibility?.value === 'friends' ? 'friends' : 'private'
   });
 
   publishButton.disabled = false;
