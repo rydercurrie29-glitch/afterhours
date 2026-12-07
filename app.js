@@ -273,6 +273,7 @@ async function loadApp(user) {
   authScreen.hidden = true;
   appShell.hidden = false;
   await loadPosts();
+  await loadNotifications();
 }
 
 signOutButton.addEventListener('click', async () => {
@@ -362,6 +363,103 @@ function makeElement(tag, className, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
+
+const notificationsButton = makeElement('button', 'notifications-button', '🔔 Notifications');
+notificationsButton.type = 'button';
+notificationsButton.setAttribute('aria-expanded', 'false');
+notificationsButton.setAttribute('aria-label', 'Open notifications');
+const notificationCountBadge = makeElement('span', 'notification-count', '0');
+notificationCountBadge.hidden = true;
+notificationsButton.append(notificationCountBadge);
+const notificationsPanel = makeElement('section', 'notifications-panel');
+notificationsPanel.hidden = true;
+notificationsPanel.setAttribute('aria-label', 'Notifications');
+const notificationsPanelHeader = makeElement('div', 'notifications-panel-header');
+notificationsPanelHeader.append(makeElement('strong', '', 'Notifications'));
+const markAllReadButton = makeElement('button', 'mark-all-read', 'Mark all read');
+markAllReadButton.type = 'button';
+notificationsPanelHeader.append(markAllReadButton);
+const notificationsList = makeElement('div', 'notifications-list');
+notificationsPanel.append(notificationsPanelHeader, notificationsList);
+topbar.insertBefore(notificationsButton, signOutButton);
+topbar.append(notificationsPanel);
+
+async function loadNotifications() {
+  if (!currentUser) return;
+  const { data, error } = await supabaseClient.from('notifications')
+    .select('id, actor_id, notification_type, post_id, friend_request_id, created_at, read_at')
+    .order('created_at', { ascending: false }).limit(30);
+  if (error) {
+    notificationsList.replaceChildren(makeElement('p', 'notification-empty', 'Notifications could not load. Please try again.'));
+    return;
+  }
+  const items = data || [];
+  const unread = items.filter((item) => !item.read_at).length;
+  notificationCountBadge.textContent = unread > 99 ? '99+' : String(unread);
+  notificationCountBadge.hidden = unread === 0;
+  markAllReadButton.disabled = unread === 0;
+
+  const actorIds = [...new Set(items.map((item) => item.actor_id).filter(Boolean))];
+  let profiles = [];
+  if (actorIds.length) {
+    const result = await supabaseClient.from('profiles').select('id, display_name').in('id', actorIds);
+    profiles = result.error ? [] : result.data || [];
+  }
+  const names = new Map(profiles.map((profile) => [profile.id, profile.display_name || 'AFTERHOURS member']));
+  notificationsList.replaceChildren();
+  if (!items.length) {
+    notificationsList.append(makeElement('p', 'notification-empty', 'You’re all caught up. New activity will show up here.'));
+    return;
+  }
+  const messages = {
+    friend_request: 'sent you a friend request',
+    friend_accepted: 'accepted your friend request',
+    like: 'liked your post',
+    comment: 'commented on your post'
+  };
+  items.forEach((item) => {
+    const button = makeElement('button', 'notification-item' + (item.read_at ? '' : ' unread'));
+    button.type = 'button';
+    const copy = makeElement('span', 'notification-copy');
+    copy.append(makeElement('strong', '', names.get(item.actor_id) || 'An AFTERHOURS member'));
+    copy.append(document.createTextNode(' ' + (messages[item.notification_type] || 'interacted with you')));
+    button.append(copy, makeElement('small', 'notification-time', formatTime(item.created_at)));
+    button.addEventListener('click', async () => {
+      if (!item.read_at) {
+        const { error: updateError } = await supabaseClient.from('notifications')
+          .update({ read_at: new Date().toISOString() }).eq('id', item.id);
+        if (updateError) {
+          window.alert('Could not mark this notification as read.');
+          return;
+        }
+      }
+      notificationsPanel.hidden = true;
+      notificationsButton.setAttribute('aria-expanded', 'false');
+      showPage(item.notification_type.startsWith('friend_') ? 'friends' : 'home');
+      await loadNotifications();
+    });
+    notificationsList.append(button);
+  });
+}
+
+notificationsButton.addEventListener('click', async () => {
+  const opening = notificationsPanel.hidden;
+  notificationsPanel.hidden = !opening;
+  notificationsButton.setAttribute('aria-expanded', String(opening));
+  if (opening) await loadNotifications();
+});
+markAllReadButton.addEventListener('click', async () => {
+  markAllReadButton.disabled = true;
+  const { error } = await supabaseClient.from('notifications')
+    .update({ read_at: new Date().toISOString() })
+    .eq('recipient_id', currentUser.id).is('read_at', null);
+  if (error) {
+    markAllReadButton.disabled = false;
+    window.alert('Could not mark notifications as read. Please try again.');
+    return;
+  }
+  await loadNotifications();
+});
 
 function makeSection(title) {
   const section = makeElement('section', 'social-section');
