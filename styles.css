@@ -24,3 +24,14 @@
 .secondary-button:hover{border-color:#d9cffb;color:var(--purple)}
 .empty-feed{padding:26px 20px;text-align:center;border:1px dashed #ddd5f1;border-radius:16px;color:#8f879e;font-size:13px;background:#fff}
 @media(max-width:650px){.auth-brand{top:20px;left:20px;font-size:25px}.auth-card{padding:26px 22px;margin-top:45px}.auth-card h1{font-size:27px}}
+
+
+/* Secondary app pages */
+.secondary-view{padding:30px;margin-top:8px;min-height:280px;text-align:center}
+.secondary-view h2{font:700 23px 'Space Grotesk';margin:16px 0 8px}
+.secondary-view p{max-width:430px;margin:8px auto;color:var(--muted);font-size:13px;line-height:1.7}
+.view-icon{width:58px;height:58px;margin:8px auto 0;display:grid;place-items:center;border-radius:18px;background:var(--lavender);color:var(--purple);font-size:27px}
+.profile-large-avatar{width:76px;height:76px;margin:5px auto 14px;border-radius:25px;display:grid;place-items:center;background:#eae3ff;color:#6849d6;font:700 27px 'Space Grotesk'}
+.secondary-view .profile-handle{color:var(--purple);font-weight:700;margin-top:0}
+.secondary-view .profile-privacy{display:inline-block;margin:18px auto 8px;padding:9px 13px;border-radius:10px;background:#f4f0ff;color:#6d59a9;font-size:11px}
+.secondary-view .view-note{margin-top:12px}
