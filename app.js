@@ -236,3 +236,69 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
     setAuthMode(false);
   }
 });
+
+
+// AFTERHOURS page navigation
+const mainContent = document.querySelector('.main-content');
+const navLinks = document.querySelectorAll('.main-nav .nav-link');
+const topbar = document.querySelector('.topbar');
+const homeSections = Array.from(mainContent.children).filter((node) => node !== topbar);
+const secondaryView = document.createElement('section');
+secondaryView.id = 'secondaryView';
+secondaryView.className = 'panel secondary-view';
+secondaryView.hidden = true;
+mainContent.append(secondaryView);
+
+function showPage(page) {
+  navLinks.forEach((link) => {
+    const active = link.getAttribute('href') === '#' + page;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+
+  const isHome = page === 'home';
+  homeSections.forEach((section) => { section.hidden = !isHome; });
+  secondaryView.hidden = isHome;
+
+  if (isHome) {
+    topbar.querySelector('h1').textContent = 'Your feed';
+    return;
+  }
+
+  const title = page === 'profile' ? 'Your profile' : page === 'friends' ? 'Friends' : 'Explore';
+  topbar.querySelector('h1').textContent = title;
+
+  if (page === 'profile') {
+    const name = currentProfile?.display_name || 'Your profile';
+    const username = currentProfile?.username || 'username';
+    secondaryView.innerHTML = '';
+    const avatar = document.createElement('div');
+    avatar.className = 'profile-large-avatar';
+    avatar.textContent = name.charAt(0).toUpperCase();
+    const heading = document.createElement('h2');
+    heading.textContent = name;
+    const handle = document.createElement('p');
+    handle.className = 'profile-handle';
+    handle.textContent = '@' + username;
+    const privacy = document.createElement('p');
+    privacy.className = 'profile-privacy';
+    privacy.textContent = '🔒 Private account · Only you can currently see your posts';
+    const note = document.createElement('p');
+    note.className = 'view-note';
+    note.textContent = 'Your profile is connected. Profile editing and profile photos are coming next.';
+    secondaryView.append(avatar, heading, handle, privacy, note);
+  } else if (page === 'friends') {
+    secondaryView.innerHTML = '<div class="view-icon">♧</div><h2>Your people, coming soon.</h2><p>Friend requests and your friends list are the next features we’re building. Your account stays private in the meantime.</p>';
+  } else {
+    secondaryView.innerHTML = '<div class="view-icon">✦</div><h2>Explore is on the way.</h2><p>We’re building safe profile discovery and a shared feed next. Nothing is public by default.</p>';
+  }
+}
+
+navLinks.forEach((link) => {
+  link.addEventListener('click', (event) => {
+    event.preventDefault();
+    const page = link.getAttribute('href').slice(1);
+    showPage(page);
+  });
+});
