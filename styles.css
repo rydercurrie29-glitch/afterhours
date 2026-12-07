@@ -111,3 +111,25 @@
 .small-action-button{border:0;border-radius:9px;background:#eee8ff;color:#6749d3;padding:9px 12px;font-size:11px;font-weight:700;cursor:pointer}
 .small-action-button:hover{background:#e2d8ff}
 .small-action-button:disabled{opacity:.6;cursor:wait}
+
+
+/* In-app notifications */
+.topbar{position:relative;flex-wrap:wrap}
+.notifications-button{position:relative;border:1px solid var(--line);background:white;color:var(--ink);border-radius:11px;padding:10px 13px;font-size:12px;font-weight:700;cursor:pointer}
+.notifications-button:hover{border-color:#cfc2f7;background:#faf8ff}
+.notification-count{display:inline-grid;place-items:center;min-width:17px;height:17px;margin-left:7px;padding:0 4px;border-radius:20px;background:#7657e8;color:white;font-size:10px;font-weight:700}
+.notifications-panel{position:absolute;z-index:20;right:0;top:calc(100% + 9px);width:min(360px,calc(100vw - 36px));max-height:420px;overflow:auto;background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 40px rgba(43,28,82,.15);padding:13px}
+.notifications-panel[hidden]{display:none}
+.notifications-panel-header{display:flex;align-items:center;justify-content:space-between;padding:3px 3px 10px;border-bottom:1px solid #f1edf7}
+.notifications-panel-header strong{font:700 15px 'Space Grotesk';color:var(--ink)}
+.mark-all-read{border:0;background:transparent;color:var(--purple);font-size:11px;font-weight:700;cursor:pointer}
+.mark-all-read:disabled{opacity:.4;cursor:default}
+.notifications-list{display:grid;gap:5px;padding-top:7px}
+.notification-item{display:grid;gap:5px;width:100%;text-align:left;border:0;border-radius:10px;background:white;padding:11px;cursor:pointer;color:var(--ink)}
+.notification-item:hover{background:#faf8ff}
+.notification-item.unread{background:#f6f2ff}
+.notification-copy{font-size:12px;line-height:1.45}
+.notification-copy strong{font-weight:700}
+.notification-time{font-size:10px;color:#9992a8}
+.notification-empty{padding:15px 8px;text-align:center;color:#9992a8;font-size:12px;line-height:1.5}
+@media(max-width:600px){.notifications-panel{right:-55px}.notifications-button{padding:9px 10px;font-size:11px}}
